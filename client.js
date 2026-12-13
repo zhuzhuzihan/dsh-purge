@@ -9619,7 +9619,20 @@ var zh = {
   "updch.state.proxy": "\u66F4\u65B0\u901A\u9053\u4EE3\u7406\uFF1A",
   "updch.state.direct": "\u66F4\u65B0\u901A\u9053\uFF1A\u7EE7\u627F\u73AF\u5883\u6216\u7CFB\u7EDF\u4EE3\u7406",
   "updch.state.token.on": "GitHub \u5BC6\u94A5\u5DF2\u914D\u7F6E",
-  "updch.state.token.off": "\u672A\u914D\u7F6E GitHub \u5BC6\u94A5"
+  "updch.state.token.off": "\u672A\u914D\u7F6E GitHub \u5BC6\u94A5",
+  // 输入框「回退」按钮（1.7.22 退役，#326；这里随 UI 一起恢复）
+  "rewind.settings": "\u4F1A\u8BDD\u5916\u89C2",
+  "rewind.show": "\u663E\u793A\u8F93\u5165\u6846\u56DE\u9000\u6309\u94AE",
+  "rewind.readAgain": "\u91CD\u65B0\u8BFB\u53D6",
+  "rewind.label": "\u56DE\u9000",
+  "rewind.aria": "\u56DE\u9000",
+  "rewind.busy": "\u56DE\u9000\u4E2D\u2026",
+  "rewind.empty": "\u6CA1\u6709\u53EF\u56DE\u9000\u7684\u4E0A\u4E00\u53E5",
+  "rewind.fail": "\u56DE\u9000\u5931\u8D25: {error}",
+  "rewind.once": "\u56DE\u9000\u4E00\u6B21",
+  "rewind.once.hint": "\u628A\u8FD9\u4E00\u8F6E\u53D1\u51FA\u53BB\u7684\u90A3\u53E5\u653E\u56DE\u8F93\u5165\u6846\uFF0C\u5E76\u6E05\u6389\u8FD9\u4E00\u8F6E",
+  "rewind.round": "\u56DE\u9000\u4E0A\u4E00\u8F6E",
+  "rewind.round.hint": "\u628A\u8FD9\u4E00\u8F6E\u53D1\u51FA\u53BB\u7684\u90A3\u53E5\u653E\u56DE\u8F93\u5165\u6846\uFF1B\u5B50\u4EE3\u7406\u4E5F\u53EA\u64A4\u8FD9\u4E00\u8F6E"
 };
 var en = {
   nav: "Rules",
@@ -10079,7 +10092,20 @@ var en = {
   "updch.state.proxy": "Update channel proxy: ",
   "updch.state.direct": "Update channel: inherited environment or system proxy",
   "updch.state.token.on": "GitHub token configured",
-  "updch.state.token.off": "No GitHub token configured"
+  "updch.state.token.off": "No GitHub token configured",
+  // Composer rewind button (retired in 1.7.22 via #326, restored with the UI).
+  "rewind.settings": "Conversation appearance",
+  "rewind.show": "Show the rewind button in the composer",
+  "rewind.readAgain": "Try again",
+  "rewind.label": "Undo",
+  "rewind.aria": "Undo",
+  "rewind.busy": "Undoing\u2026",
+  "rewind.empty": "Nothing to undo",
+  "rewind.fail": "Undo failed: {error}",
+  "rewind.once": "Undo once",
+  "rewind.once.hint": "Put this round's message back in the box and drop only this round",
+  "rewind.round": "Undo last round",
+  "rewind.round.hint": "Put this round's message back in the box; subagents drop only this round"
 };
 
 // src/components/auth.js
@@ -11124,6 +11150,117 @@ function InjectSettings() {
           save({ excludeSessions: next });
       }
     })
+  );
+}
+
+// src/state/rewind-visibility.js
+var visible = false;
+var pendingRead;
+var listeners = /* @__PURE__ */ new Set();
+function subscribeRewind(listener) {
+  listeners.add(listener);
+  listener(visible);
+  return () => listeners.delete(listener);
+}
+function publish(value) {
+  visible = value;
+  for (const listener of listeners) listener(value);
+  return value;
+}
+function valueFrom(reply) {
+  if (reply?.ok !== true || typeof reply.rewind !== "boolean")
+    throw new Error(reply?.error || "\u65E0\u6CD5\u8BFB\u53D6\u56DE\u9000\u6309\u94AE\u8BBE\u7F6E");
+  return reply.rewind;
+}
+function readRewindVisibility() {
+  if (pendingRead) return pendingRead;
+  const request = apiJson("/dsh-purge/boost").then(
+    (reply) => pendingRead === request ? publish(valueFrom(reply)) : visible
+  ).finally(() => {
+    if (pendingRead === request) pendingRead = void 0;
+  });
+  pendingRead = request;
+  return request;
+}
+async function saveRewindVisibility(value) {
+  const reply = await apiJson("/dsh-purge/boost", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rewind: value })
+  });
+  const saved = valueFrom(reply);
+  pendingRead = void 0;
+  return publish(saved);
+}
+
+// src/components/rewind-setting.js
+function RewindSetting() {
+  const t = useT();
+  const [visible2, setVisible] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = subscribeRewind(setVisible);
+    readRewindVisibility().then(
+      () => {
+        if (active) setReady(true);
+      },
+      (e) => {
+        if (active) setError(e.message);
+      }
+    );
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [attempt]);
+  async function change(event) {
+    const checked = event.target.checked;
+    setBusy(true);
+    setError("");
+    try {
+      await saveRewindVisibility(checked);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return h(
+    "section",
+    { className: "dshpp-composer-settings" },
+    h("h3", null, t("rewind.settings")),
+    h(
+      "label",
+      { className: "dshpp-setting-row" },
+      t("rewind.show"),
+      h("input", {
+        type: "checkbox",
+        role: "switch",
+        checked: visible2,
+        disabled: !ready || busy,
+        onChange: change
+      })
+    ),
+    error && h(
+      "div",
+      { role: "alert" },
+      error,
+      !ready && h(
+        "button",
+        {
+          type: "button",
+          onClick: () => {
+            setError("");
+            setAttempt(attempt + 1);
+          }
+        },
+        t("rewind.readAgain")
+      )
+    )
   );
 }
 
@@ -12445,15 +12582,15 @@ function PurgifySection({
 }
 
 // src/state/session-context.js
-var import_react11 = require("react");
+var import_react12 = require("react");
 var host = null;
-var listeners = /* @__PURE__ */ new Set();
+var listeners2 = /* @__PURE__ */ new Set();
 function notify() {
-  for (const listener of listeners) listener();
+  for (const listener of listeners2) listener();
 }
 function subscribe(listener) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  listeners2.add(listener);
+  return () => listeners2.delete(listener);
 }
 function bindSessionContext(ctx) {
   host = ctx;
@@ -12504,7 +12641,7 @@ function clientCurrentCwd() {
   }
 }
 function useCurrentCwd() {
-  return (0, import_react11.useSyncExternalStore)(subscribe, clientCurrentCwd, () => "");
+  return (0, import_react12.useSyncExternalStore)(subscribe, clientCurrentCwd, () => "");
 }
 
 // src/components/rules.js
@@ -14312,6 +14449,7 @@ function PurgePage() {
       h(
         "div",
         { hidden: tab !== "more", className: "dshpp-sec" },
+        tab === "more" ? h(RewindSetting) : null,
         visited.more ? h(PurgifySection, { page: "more" }) : null
       ),
       tab === "drill" ? h(
@@ -14463,6 +14601,9 @@ function installLegacyVisibility(doc = globalThis.document) {
   return () => style.remove();
 }
 
+// src/components/rewind.js
+var import_react_dom = require("react-dom");
+
 // src/state/rewind-draft.js
 var DRAFT_KEY = "dshp-rewind-draft:";
 var ARM_KEY = "dshp-rewind-arm:";
@@ -14494,6 +14635,16 @@ function getRewindSeenAt() {
 }
 function noteRewindAt(at) {
   if (at) seenAt = at;
+}
+function rewindText(t, key, fallback) {
+  try {
+    if (typeof t === "function") {
+      const value = t(key);
+      if (value && value !== key) return value;
+    }
+  } catch {
+  }
+  return fallback;
 }
 function currentSessionId(sessions) {
   try {
@@ -14797,6 +14948,276 @@ async function openRewoundSession(sessions, sessionId) {
 }
 
 // src/components/rewind.js
+var REWIND_CSS = `
+.dshp-rewind-wrap{position:relative;display:inline-flex}
+.dshp-rewind{appearance:none;display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,currentColor);font:12px/1 var(--ds-font-sans,system-ui,sans-serif);cursor:pointer}
+.dshp-rewind:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,currentColor)}
+.dshp-rewind:disabled{opacity:.4;cursor:default}
+.dshp-rewind svg{display:block}
+.dshp-rewind-label{white-space:nowrap}
+@media (max-width:720px){.dshp-rewind{justify-content:center;width:30px;padding:0}.dshp-rewind .dshp-rewind-label{display:none}.dshp-rewind svg{width:18px;height:18px}}
+.dshp-rewind[data-alert="1"]{justify-content:flex-start;width:auto;padding:0 8px}
+.dshp-rewind[data-alert="1"] .dshp-rewind-label{display:inline}
+.dshp-rewind-menu{position:fixed;z-index:2147483000;box-sizing:border-box;width:max-content;min-width:min(220px,calc(100vw - 16px));max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;padding:4px;border:0;border-radius:12px;background:var(--dsw-specific-menu,#fff);color:var(--dsw-alias-label-primary,#1a1a1a);--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);box-shadow:var(--dsw-elevation-prominent,0 8px 24px rgba(0,0,0,.16));transform:translateY(-100%)}
+body[data-ds-dark-theme] .dshp-rewind-menu{background:var(--dsw-specific-menu,#32312d);color:var(--dsw-alias-label-primary,#e6e2db);--dsw-elevation-stroke-color:var(--dsw-alias-border-l1,#3f3d38);box-shadow:var(--dsw-elevation-prominent,0 10px 28px rgba(0,0,0,.45))}
+.dshp-rewind-item{display:flex;flex-direction:column;gap:2px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:inherit;text-align:left;cursor:pointer;font:12px/1.3 var(--ds-font-sans,system-ui,sans-serif)}
+.dshp-rewind-item:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
+.dshp-rewind-item b{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary,inherit)}
+.dshp-rewind-item span{color:var(--dsw-alias-label-tertiary,#9a958c);font-size:11px}
+body[data-ds-dark-theme] .dshp-rewind-item span{color:var(--dsw-alias-label-tertiary,#a8a39a)}
+`;
+var RewindMenu = class extends Component {
+  state = { position: null };
+  reposition = () => {
+    const { anchor, menuRef } = this.props;
+    const menu = menuRef.current;
+    if (!anchor || !menu) return;
+    const rect = anchor.getBoundingClientRect();
+    const size = menu.getBoundingClientRect();
+    const win = anchor.ownerDocument.defaultView;
+    const viewport = win.visualViewport;
+    const x = viewport?.offsetLeft ?? 0;
+    const y = viewport?.offsetTop ?? 0;
+    const right = x + (viewport?.width ?? win.innerWidth);
+    const bottom = y + (viewport?.height ?? win.innerHeight);
+    const above = rect.top - 8 - size.height;
+    const left = Math.max(
+      x + 8,
+      Math.min(rect.right - size.width, right - size.width - 8)
+    );
+    const top = Math.max(
+      y + 8,
+      Math.min(
+        above >= y + 8 ? above : rect.bottom + 8,
+        bottom - size.height - 8
+      )
+    );
+    const prev = this.state.position;
+    if (!prev || left !== prev.left || top !== prev.top)
+      this.setState({ position: { left, top } });
+  };
+  componentDidMount() {
+    const win = this.props.anchor?.ownerDocument?.defaultView;
+    if (!win || typeof import_react_dom.createPortal !== "function") return;
+    this.win = win;
+    this.reposition();
+    win.addEventListener("resize", this.reposition);
+    win.addEventListener("scroll", this.reposition, true);
+    win.visualViewport?.addEventListener("resize", this.reposition);
+    win.visualViewport?.addEventListener("scroll", this.reposition);
+    if (win.ResizeObserver) {
+      this.observer = new win.ResizeObserver(this.reposition);
+      this.observer.observe(this.props.anchor);
+      this.observer.observe(this.props.menuRef.current);
+    }
+  }
+  componentWillUnmount() {
+    this.win?.removeEventListener("resize", this.reposition);
+    this.win?.removeEventListener("scroll", this.reposition, true);
+    this.win?.visualViewport?.removeEventListener("resize", this.reposition);
+    this.win?.visualViewport?.removeEventListener("scroll", this.reposition);
+    this.observer?.disconnect();
+  }
+  render() {
+    const { t, menuRef, runRewind, anchor } = this.props;
+    const body = anchor?.ownerDocument?.body;
+    const portal = body && typeof import_react_dom.createPortal === "function";
+    const style = portal ? {
+      ...this.state.position,
+      visibility: this.state.position ? "visible" : "hidden",
+      transform: "none"
+    } : {
+      position: "absolute",
+      right: 0,
+      bottom: "calc(100% + 8px)",
+      transform: "none"
+    };
+    const menu = rewindMenuNode(t, style, menuRef, runRewind);
+    return portal ? (0, import_react_dom.createPortal)(menu, body) : menu;
+  }
+};
+function rewindMenuNode(t, style, menuRef, runRewind) {
+  return h(
+    "div",
+    {
+      className: "dshp-rewind-menu",
+      role: "menu",
+      ref: menuRef,
+      style
+    },
+    h(
+      "button",
+      {
+        type: "button",
+        className: "dshp-rewind-item",
+        onMouseDown: (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        },
+        onClick: (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          runRewind("once");
+        }
+      },
+      h("b", null, rewindText(t, "rewind.once", "\u56DE\u9000\u4E00\u6B21")),
+      h(
+        "span",
+        null,
+        rewindText(
+          t,
+          "rewind.once.hint",
+          "\u628A\u8FD9\u4E00\u8F6E\u53D1\u51FA\u53BB\u7684\u90A3\u53E5\u653E\u56DE\u8F93\u5165\u6846\uFF0C\u5E76\u6E05\u6389\u8FD9\u4E00\u8F6E"
+        )
+      )
+    ),
+    h(
+      "button",
+      {
+        type: "button",
+        className: "dshp-rewind-item",
+        onMouseDown: (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        },
+        onClick: (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          runRewind("round");
+        }
+      },
+      h("b", null, rewindText(t, "rewind.round", "\u56DE\u9000\u4E0A\u4E00\u8F6E")),
+      h(
+        "span",
+        null,
+        rewindText(
+          t,
+          "rewind.round.hint",
+          "\u628A\u8FD9\u4E00\u8F6E\u53D1\u51FA\u53BB\u7684\u90A3\u53E5\u653E\u56DE\u8F93\u5165\u6846\uFF1B\u5B50\u4EE3\u7406\u4E5F\u53EA\u64A4\u8FD9\u4E00\u8F6E"
+        )
+      )
+    )
+  );
+}
+var RewindFallback = class extends Component {
+  constructor(p) {
+    super(p);
+    this.state = { menu: false, busy: false, notice: "" };
+    this.wrap = null;
+    this.menuRef = { current: null };
+    this.onDoc = (event) => {
+      if (this.wrap && this.wrap.contains(event.target)) return;
+      if (this.menuRef.current?.contains(event.target)) return;
+      this.setState({ menu: false });
+    };
+  }
+  componentDidMount() {
+    if (typeof document !== "undefined" && document.addEventListener)
+      document.addEventListener("mousedown", this.onDoc);
+  }
+  componentWillUnmount() {
+    if (typeof document !== "undefined" && document.removeEventListener)
+      document.removeEventListener("mousedown", this.onDoc);
+  }
+  run(mode) {
+    const sessionId = this.props.sessionId || currentSessionId(hostSessions());
+    if (!sessionId || this.state.busy) return;
+    this.setState({ busy: true, menu: false, notice: "" });
+    apiJson("/dsh-purge/rewind", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ sessionId, mode })
+    }).then(async (data) => {
+      if (!data || !data.ok || !data.sessionId || data.cleared === false) {
+        throw new Error(data && data.error || "\u6CA1\u6709\u6E05\u6389\u4E4B\u524D\u53D1\u9001\u7684\u5185\u5BB9");
+      }
+      noteRewindAt(data.at);
+      const text = isPluginDraft(data.text) ? "" : data.text || "";
+      armComposerFill(data.sessionId, text);
+      await openRewoundSession(hostSessions(), data.sessionId);
+      scheduleComposerFill(data.sessionId, text);
+      this.setState({ busy: false });
+    }).catch((e) => {
+      this.setState({
+        busy: false,
+        notice: "\u56DE\u9000\u5931\u8D25: " + String(e && e.message || e)
+      });
+    });
+  }
+  openMenu() {
+    this.setState(({ menu }) => ({ menu: !menu, notice: "" }));
+  }
+  render() {
+    const sessionId = this.props.sessionId || currentSessionId(hostSessions());
+    const t = this.props.t || null;
+    const label = this.state.busy ? "\u56DE\u9000\u4E2D\u2026" : this.state.notice ? this.state.notice.slice(0, 18) : "\u56DE\u9000";
+    return h(
+      "div",
+      {
+        className: "dshp-rewind-wrap",
+        ref: (node) => {
+          this.wrap = node;
+        }
+      },
+      h("style", null, REWIND_CSS),
+      h(
+        "button",
+        {
+          type: "button",
+          className: "dshp-rewind",
+          disabled: this.state.busy || !sessionId,
+          onMouseDown: (e) => e.preventDefault(),
+          onClick: (e) => {
+            e.preventDefault();
+            this.openMenu();
+          },
+          "data-alert": this.state.notice ? "1" : void 0
+        },
+        h("span", { className: "dshp-rewind-label" }, label)
+      ),
+      this.state.menu ? h(RewindMenu, {
+        t,
+        anchor: this.wrap,
+        menuRef: this.menuRef,
+        runRewind: (mode) => this.run(mode)
+      }) : null
+    );
+  }
+};
+var RewindSafe = class extends Component {
+  constructor(p) {
+    super(p);
+    this.state = { failed: false, visible: false };
+  }
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error) {
+    try {
+      console.error("[dsh-purge] rewind slot:", error);
+    } catch {
+    }
+  }
+  componentDidMount() {
+    this.unsubscribe = subscribeRewind((visible2) => this.setState({ visible: visible2 }));
+    readRewindVisibility().catch(() => {
+      if (false)
+        this.setState({ visible: true });
+    });
+  }
+  componentWillUnmount() {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+  }
+  render() {
+    return h(
+      import_react.default.Fragment,
+      null,
+      !this.state.failed && h(RewindDraftSync, this.props),
+      this.state.visible ? h(this.state.failed ? RewindFallback : RewindButton, this.props) : null
+    );
+  }
+};
 function RewindDraftSync({ sessionId: slotSession, inputActions }) {
   const sessionId = slotSession || currentSessionId(hostSessions());
   useEffect(() => {
@@ -14809,6 +15230,106 @@ function RewindDraftSync({ sessionId: slotSession, inputActions }) {
     scheduleEchoClear(sessionId, inputActions);
   }, [sessionId, inputActions]);
   return null;
+}
+function RewindButton(props) {
+  const fallbackT = useT();
+  const t = props.t || fallbackT;
+  const sessions = hostSessions();
+  const sessionId = props.sessionId || currentSessionId(sessions);
+  const wrapRef = useRef(null);
+  const menuRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [menu, setMenu] = useState(false);
+  useEffect(() => {
+    if (!menu) return;
+    if (typeof document === "undefined" || !document.addEventListener)
+      return void 0;
+    const onDoc = (event) => {
+      if (wrapRef.current && wrapRef.current.contains(event.target)) return;
+      if (menuRef.current && menuRef.current.contains(event.target)) return;
+      setMenu(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [menu]);
+  const runRewind = async (mode) => {
+    if (!sessionId || busy) return;
+    setBusy(true);
+    setMenu(false);
+    setNotice("");
+    try {
+      const data = await apiJson("/dsh-purge/rewind", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sessionId, mode })
+      });
+      if (!data || !data.ok || !data.sessionId || data.cleared === false) {
+        throw new Error(data && data.error || "\u6CA1\u6709\u6E05\u6389\u4E4B\u524D\u53D1\u9001\u7684\u5185\u5BB9");
+      }
+      noteRewindAt(data.at);
+      const text = isPluginDraft(data.text) ? "" : data.text || "";
+      armComposerFill(data.sessionId, text);
+      await openRewoundSession(sessions, data.sessionId);
+      scheduleComposerFill(data.sessionId, text);
+    } catch (e) {
+      const message = rewindText(t, "rewind.fail", "\u56DE\u9000\u5931\u8D25: {error}").replace(
+        "{error}",
+        String(e && e.message || e)
+      );
+      setNotice(message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const onClick = (event) => {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    if (!sessionId || busy) return;
+    if (menu) {
+      setMenu(false);
+      return;
+    }
+    setNotice("");
+    setMenu(true);
+  };
+  const failLabel = notice ? notice.length > 18 ? notice.slice(0, 18) + "\u2026" : notice : "";
+  const label = busy ? rewindText(t, "rewind.busy", "\u56DE\u9000\u4E2D\u2026") : failLabel || rewindText(t, "rewind.label", "\u56DE\u9000");
+  const title = notice || rewindText(t, "rewind.aria", "\u56DE\u9000");
+  return h(
+    "div",
+    { className: "dshp-rewind-wrap", ref: wrapRef },
+    h("style", null, REWIND_CSS),
+    h(
+      "button",
+      {
+        type: "button",
+        className: "dshp-rewind",
+        title,
+        "aria-label": rewindText(t, "rewind.aria", "\u56DE\u9000"),
+        "aria-expanded": menu ? "true" : "false",
+        disabled: busy || !sessionId,
+        "data-alert": notice ? "1" : void 0,
+        onMouseDown: (e) => e.preventDefault(),
+        onClick
+      },
+      h(
+        "svg",
+        {
+          viewBox: "0 0 16 16",
+          width: "14",
+          height: "14",
+          "aria-hidden": true
+        },
+        h("path", {
+          fill: "currentColor",
+          d: "M7.2 3.2 3.4 7l3.8 3.8V8.6c2.8 0 4.7.7 5.9 2.3-.2-2.8-1.9-5.2-5.9-5.6V3.2z"
+        })
+      ),
+      h("span", { className: "dshp-rewind-label" }, label)
+    ),
+    menu ? h(RewindMenu, { t, anchor: wrapRef.current, menuRef, runRewind }) : null
+  );
 }
 function installRewindWatch(ctx) {
   const sessions = ctx && ctx.sessions || hostSessions();
@@ -14836,18 +15357,18 @@ function installRewindWatch(ctx) {
       window.clearInterval(timer);
   };
 }
-function installRewindDraftSync(ctx) {
+function installRewindUi(ctx) {
   bindRewindHost(ctx);
   ctx.slots.inject(
     "conversation.input.right",
     () => ctx.slots.register(
       {
         name: "conversation.input.right",
-        id: "dsh-purge-draft-sync",
+        id: "dsh-purge-rewind",
         order: 20,
-        inject: (sessionId) => ({ sessionId })
+        inject: (sessionId) => ({ sessionId, t: ctx.locale.bind(NS) })
       },
-      RewindDraftSync
+      RewindSafe
     )
   );
   ctx.effect(() => installRewindWatch(ctx), "dsh-purge: rewind watch");
@@ -15460,7 +15981,7 @@ function apply(ctx) {
   ctx.effect(startGrantSync, "panel grant sync");
   ctx.inject(
     ["sessions", "uiWorkspace", "conversation"],
-    (host3) => installRewindDraftSync(host3)
+    (host3) => installRewindUi(host3)
   );
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), "panel locale");
   const t = ctx.locale.bind(NS);

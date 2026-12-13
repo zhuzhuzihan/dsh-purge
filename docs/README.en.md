@@ -94,7 +94,7 @@ A full page in the left sidebar: one line of state at the top, "Apply" as the pr
 
 ## Updates
 
-On the development branch, the Purge composer undo button, setting, and slash command are retired. Legacy HTTP calls, draft restoration and existing conversation history remain supported. Use the undo entry supplied by your host or a separate plugin when available.
+The composer undo button is back after its 1.7.22 retirement, and off by default: open Panel → More → Conversation appearance and switch on "Show the rewind button in the composer" (stored as `rewind` in `tuning.json`, also `purge-community rewind on|off`). The composer then shows Undo with "Undo once" and "Undo last round". Legacy HTTP calls (`POST /dsh-purge/rewind`) and draft restoration remain supported.
 
 1.7.33 isolates the Windows upgrade guard from cached modules, separates handoff timeouts from failed probes, and judges patch #18 by result. See the [release notes](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.7.33).
 

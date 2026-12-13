@@ -13,7 +13,7 @@ import sidebarGlyph from "./assets/sidebar-glyph.png";
 import { bindSessionContext } from "./state/session-context.js";
 import { bindPresetMenu } from "./state/preset-menu.js";
 import { installLegacyVisibility } from "./state/legacy-visibility.js";
-import { installRewindDraftSync } from "./components/rewind.js";
+import { installRewindUi } from "./components/rewind.js";
 import { WelcomeNotice } from "./components/welcome.js";
 import { EnvAdaptSendGate } from "./components/env-gate.js";
 
@@ -125,9 +125,11 @@ export function apply(ctx) {
     ),
   );
   ctx.effect(startGrantSync, "panel grant sync");
-  // Legacy API callers can still restore a composer draft. This slot renders nothing.
+  // Composer rewind button plus its draft round-trip. Retired in 1.7.22
+  // (#326); restored here because the backend, the HTTP API and the tuning
+  // switch were all left in place, so only the UI was missing.
   ctx.inject(["sessions", "uiWorkspace", "conversation"], (host) =>
-    installRewindDraftSync(host),
+    installRewindUi(host),
   );
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), "panel locale");
   const t = ctx.locale.bind(NS);

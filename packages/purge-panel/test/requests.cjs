@@ -150,7 +150,10 @@ assert.equal(
 plugin.apply(ctx);
 if (process.env.PANEL_CLIENT) {
   assert.equal(plugin.name, "dsh-purge-panel");
-  assert(!seats.some((seat) => seat.spec.id === "dsh-purge-rewind"));
+  // 回退按钮在 1.7.22 退役时移除，现已随 UI 恢复；两种 bundle 注册同一插槽。
+  const rewindSeat = seats.find((seat) => seat.spec.id === "dsh-purge-rewind");
+  assert(rewindSeat, "composer rewind button is registered");
+  assert.equal(rewindSeat.spec.name, "conversation.input.right");
 }
 const railSeat = seats.find((x) => x.spec.name === "sidebar.panellist");
 assert(railSeat, "left rail entry is registered");

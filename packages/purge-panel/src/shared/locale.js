@@ -522,6 +522,19 @@ export const zh = {
   "updch.state.direct": "更新通道：继承环境或系统代理",
   "updch.state.token.on": "GitHub 密钥已配置",
   "updch.state.token.off": "未配置 GitHub 密钥",
+  // 输入框「回退」按钮（1.7.22 退役，#326；这里随 UI 一起恢复）
+  "rewind.settings": "会话外观",
+  "rewind.show": "显示输入框回退按钮",
+  "rewind.readAgain": "重新读取",
+  "rewind.label": "回退",
+  "rewind.aria": "回退",
+  "rewind.busy": "回退中…",
+  "rewind.empty": "没有可回退的上一句",
+  "rewind.fail": "回退失败: {error}",
+  "rewind.once": "回退一次",
+  "rewind.once.hint": "把这一轮发出去的那句放回输入框，并清掉这一轮",
+  "rewind.round": "回退上一轮",
+  "rewind.round.hint": "把这一轮发出去的那句放回输入框；子代理也只撤这一轮",
 };
 
 export const en = {
@@ -1067,4 +1080,19 @@ export const en = {
   "updch.state.direct": "Update channel: inherited environment or system proxy",
   "updch.state.token.on": "GitHub token configured",
   "updch.state.token.off": "No GitHub token configured",
+  // Composer rewind button (retired in 1.7.22 via #326, restored with the UI).
+  "rewind.settings": "Conversation appearance",
+  "rewind.show": "Show the rewind button in the composer",
+  "rewind.readAgain": "Try again",
+  "rewind.label": "Undo",
+  "rewind.aria": "Undo",
+  "rewind.busy": "Undoing…",
+  "rewind.empty": "Nothing to undo",
+  "rewind.fail": "Undo failed: {error}",
+  "rewind.once": "Undo once",
+  "rewind.once.hint":
+    "Put this round's message back in the box and drop only this round",
+  "rewind.round": "Undo last round",
+  "rewind.round.hint":
+    "Put this round's message back in the box; subagents drop only this round",
 };

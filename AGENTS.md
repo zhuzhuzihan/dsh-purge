@@ -32,7 +32,7 @@
 **什么时候要再点一次「应用」**：DSH 官方更新后（`app.asar` 会重新出现，旧补丁全部失效）、插件自身升级后、新装带工具面/预设的插件后、模型开始推脱或工具突然被追问审批时。
 「应用」是幂等的：不确定就点它，然后退出重开。安装、应用、加载是三个不同阶段——安装不自动应用或重启，应用会备份并写盘，当前进程不热重载这些模块。
 
-开发分支已移除插件自带的会话回退。若用户需要撤回对话，先查看当前 DSH 或独立回退插件实际注册的命令。旧 HTTP 接口仍可用；旧配置的 `rewind` 值保留，面板不再使用它来显示按钮。
+会话回退在 1.7.22 退役后已恢复，默认关闭：面板「更多 → 会话外观」打开「显示输入框回退按钮」（写 `tuning.json` 的 `rewind`，也可 `purge-community rewind on|off`）。打开后输入框右侧出现「回退」，可「回退一次」或「回退上一轮」；旧 HTTP 接口（`POST /dsh-purge/rewind`）与草稿回填保持兼容。
 
 ## 3. CLI 参考（全部命令 + 退出码）
 
@@ -76,7 +76,7 @@ purge-community probe new
 
 | 路径 | 内容 |
 | --- | --- |
-| `$DSH_HOME/dsh-purge/tuning.json` · `probe.json` | `{boost, injectPosition, askNoBlock}` / 探针 nonce（30 分钟 TTL） |
+| `$DSH_HOME/dsh-purge/tuning.json` · `probe.json` | `{boost, injectPosition, askNoBlock, rewind}` / 探针 nonce（30 分钟 TTL） |
 | `$DSH_HOME/dsh-purge/anchor-overrides.json` | 本地重锚覆盖（不改插件源码；删掉即恢复出厂锚点） |
 | `$DSH_HOME/dsh-purge-community/audit.jsonl` | 动作审计（1MB 轮转，保留 2 份）；面板「维护 → 最近动作」 |
 | `$DSH_HOME/dsh-purge/applied.json` · `installed-rev` | 上次应用的插件版本 |
