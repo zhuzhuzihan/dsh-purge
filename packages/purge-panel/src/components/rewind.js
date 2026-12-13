@@ -304,7 +304,9 @@ export class RewindSafe extends Component {
     }
   }
   componentDidMount() {
-    this.unsubscribe = subscribeRewind((visible) => this.setState({ visible }));
+    this.unsubscribe = subscribeRewind((next) =>
+      this.setState({ visible: next.effective }),
+    );
     readRewindVisibility().catch(() => {
       // A separately installed panel may be paired with the original backend,
       // which has no visibility preference.

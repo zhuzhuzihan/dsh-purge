@@ -116,7 +116,7 @@ test("real CLI records effective setting changes once and keeps unknown settings
     env: { ...process.env, DSH_HOME: home }, encoding: "utf8",
   });
   try {
-    assert.equal(JSON.parse(run("rewind").stdout).rewind, false);
+    assert.equal(JSON.parse(run("rewind").stdout).rewind, "auto");
     writeTuning({ customPrivateField: "private fixture", rewind: true }, home);
     let rows = readAudit({ home });
     assert.equal(rows.length, 1); assert.equal(rows[0].key, "rewind");
@@ -154,12 +154,13 @@ test("invalid known settings are not copied to audit; a failed write never logs 
     writeTuning({ rewind: "sensitive-invalid-value" }, home);
     writeTuning({ rewind: true }, home);
     const rows = readAudit({ home });
-    assert.equal(rows.length, 2);
+    // 无效值归一化成 "auto"，与默认相同，不构成一次真实变更。
+    assert.equal(rows.length, 1);
     assert.equal(JSON.stringify(rows).includes("sensitive-invalid-value"), false);
     const file = path.join(home, "dsh-purge", "tuning.json");
     fs.unlinkSync(file); fs.mkdirSync(file);
     assert.throws(() => writeTuning({ rewind: false }, home));
-    assert.equal(readAudit({ home }).length, 2);
+    assert.equal(readAudit({ home }).length, 1);
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 

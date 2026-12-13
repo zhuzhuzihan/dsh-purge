@@ -524,7 +524,12 @@ export const zh = {
   "updch.state.token.off": "未配置 GitHub 密钥",
   // 输入框「回退」按钮（1.7.22 退役，#326；这里随 UI 一起恢复）
   "rewind.settings": "会话外观",
-  "rewind.show": "显示输入框回退按钮",
+  "rewind.show": "输入框回退按钮",
+  "rewind.mode.auto": "自动（没有别的回退插件时显示）",
+  "rewind.mode.on": "总是显示",
+  "rewind.mode.off": "总是隐藏",
+  "rewind.detected": "检测到 {names}，自动模式下已隐藏回退按钮。",
+  "rewind.notDetected": "未检测到其他回退插件，自动模式下显示回退按钮。",
   "rewind.readAgain": "重新读取",
   "rewind.label": "回退",
   "rewind.aria": "回退",
@@ -1082,7 +1087,15 @@ export const en = {
   "updch.state.token.off": "No GitHub token configured",
   // Composer rewind button (retired in 1.7.22 via #326, restored with the UI).
   "rewind.settings": "Conversation appearance",
-  "rewind.show": "Show the rewind button in the composer",
+  "rewind.show": "Composer rewind button",
+  "rewind.mode.auto":
+    "Automatic (hidden when another rewind plugin is present)",
+  "rewind.mode.on": "Always show",
+  "rewind.mode.off": "Always hide",
+  "rewind.detected":
+    "Found {names}; the rewind button is hidden in automatic mode.",
+  "rewind.notDetected":
+    "No other rewind plugin found; the button shows in automatic mode.",
   "rewind.readAgain": "Try again",
   "rewind.label": "Undo",
   "rewind.aria": "Undo",

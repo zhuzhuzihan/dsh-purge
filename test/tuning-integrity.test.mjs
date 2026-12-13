@@ -40,7 +40,7 @@ test("rewind CLI protects corrupt settings and accepts a repaired file including
   const run = sub => spawnSync(process.execPath, [cli, "rewind", sub], {
     env: { ...process.env, DSH_HOME: home }, encoding: "utf8",
   });
-  assert.equal(readTuning(home).rewind, false);
+  assert.equal(readTuning(home).rewind, "auto");
   assert.equal(run("on").status, 0);
   assert.equal(readTuning(home).rewind, true);
   const raw = '{"rewind":true,"custom":"secret text"';

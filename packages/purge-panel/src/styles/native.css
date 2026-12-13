@@ -406,6 +406,27 @@
 .dshpp-setting-row input:disabled {
   opacity: 0.6;
 }
+.dshpp-setting-row select {
+  box-sizing: border-box;
+  min-width: 148px;
+  max-width: 62%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--dshpp-line);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1, transparent);
+  color: inherit;
+  font: inherit;
+}
+.dshpp-setting-row select:disabled {
+  opacity: 0.6;
+}
+.dshpp-rewind-status {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dsw-alias-label-tertiary, #9a958c);
+}
 @media (forced-colors: active) {
   .dshpp-setting-row input[role="switch"] {
     appearance: auto;

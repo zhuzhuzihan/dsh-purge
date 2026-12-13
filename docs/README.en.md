@@ -94,7 +94,7 @@ A full page in the left sidebar: one line of state at the top, "Apply" as the pr
 
 ## Updates
 
-The composer undo button is back after its 1.7.22 retirement, and off by default: open Panel → More → Conversation appearance and switch on "Show the rewind button in the composer" (stored as `rewind` in `tuning.json`, also `purge-community rewind on|off`). The composer then shows Undo with "Undo once" and "Undo last round". Legacy HTTP calls (`POST /dsh-purge/rewind`) and draft restoration remain supported.
+The composer undo button is back after its 1.7.22 retirement and defaults to automatic: when this profile has no other rewind plugin (such as `dsh-rewind-plugin`) the composer shows Undo with "Undo once" and "Undo last round"; when one is detected Purge stands down so two buttons never share the row. Panel → More → Conversation appearance switches between automatic, always show and always hide (stored as `rewind` in `tuning.json`, also `purge-community rewind auto|on|off`). Detection reads the profile manifest, `node_modules` and `cordis.patch.yml`. Legacy HTTP calls (`POST /dsh-purge/rewind`) and draft restoration remain supported.
 
 1.7.33 isolates the Windows upgrade guard from cached modules, separates handoff timeouts from failed probes, and judges patch #18 by result. See the [release notes](https://github.com/kingcharleslzy-ai/dsh-purge/releases/tag/v1.7.33).
 

@@ -53,6 +53,18 @@ const responses = {
   "/dsh-purge/own-servers": { ok: true, content: "example.test" },
   "/dsh-purge/hooks-deny": { ok: true, hooksDenyBypass: false },
   "/dsh-purge/drill-grant": { ok: true, granted: false },
+  "/dsh-purge/boost": {
+    ok: true,
+    enabled: true,
+    rewind: "auto",
+    rewindEffective: true,
+    rewindProvider: {
+      detected: false,
+      names: [],
+      sources: [],
+      profiles: ["web"],
+    },
+  },
 };
 const storage = {
   getItem: () => null,
@@ -179,6 +191,17 @@ const test = async () => {
     area("提示词内容").props.onChange({ target: { value: "UNSAVED prompt" } }),
   );
   await act(async () => btn("更多").props.onClick());
+  {
+    // 独立面板（本文件测的就是它）不挂社区版的「会话外观」开关；
+    // 社区 bundle 的三态控件由 community.cjs 与 rewind-setting.test.mjs 覆盖。
+    const modes = root.findAll(
+      (x) =>
+        x.type === "select" &&
+        x.findAllByType("option").length === 3 &&
+        x.findAllByType("option")[0].props.value === "auto",
+    );
+    assert.equal(modes.length, 0, "独立面板不渲染社区版回退开关");
+  }
   await act(async () =>
     area("服务器名单").props.onChange({
       target: { value: "unsaved.example.test" },

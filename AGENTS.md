@@ -32,7 +32,7 @@
 **什么时候要再点一次「应用」**：DSH 官方更新后（`app.asar` 会重新出现，旧补丁全部失效）、插件自身升级后、新装带工具面/预设的插件后、模型开始推脱或工具突然被追问审批时。
 「应用」是幂等的：不确定就点它，然后退出重开。安装、应用、加载是三个不同阶段——安装不自动应用或重启，应用会备份并写盘，当前进程不热重载这些模块。
 
-会话回退在 1.7.22 退役后已恢复，默认关闭：面板「更多 → 会话外观」打开「显示输入框回退按钮」（写 `tuning.json` 的 `rewind`，也可 `purge-community rewind on|off`）。打开后输入框右侧出现「回退」，可「回退一次」或「回退上一轮」；旧 HTTP 接口（`POST /dsh-purge/rewind`）与草稿回填保持兼容。
+会话回退在 1.7.22 退役后已恢复，默认「自动」：面板「更多 → 会话外观」可选 自动 / 总是显示 / 总是隐藏（写 `tuning.json` 的 `rewind`，也可 `purge-community rewind auto|on|off`）。自动模式先探测本机是否已装别的回退插件（如 `dsh-rewind-plugin`，查 profile 清单、`node_modules` 与 `cordis.patch.yml`），检测到就让位，不出现第二个回退按钮；没检测到才显示。输入框右侧的「回退」可「回退一次」或「回退上一轮」；旧 HTTP 接口（`POST /dsh-purge/rewind`）与草稿回填保持兼容。
 
 ## 3. CLI 参考（全部命令 + 退出码）
 
@@ -42,7 +42,7 @@
 | `purge-community selfcheck [--json\|--text]` | 25 层逐层证据 | **broken → 1**，pending/ok → 0 |
 | `purge-community host-status` | 只读磁盘布局与当前服务入口证据，不退出/换包/重启 | 0，须检查 state |
 | `purge-community diagnose [--json]` / `reanchor list\|show\|apply <id> [--index n] [--lines a-b] [--yes]\|clear <id>` | 锚点漂移诊断（含行号 + 片段）/ 半自动重锚 | 0 |
-| `purge-community probe [new]` / `audit [--limit n]` / `boost [on\|off]` / `preset [status\|install [--force]]` | 运行时探针 / 最近动作记录 / 强化段开关 / `unrestricted` 预设落盘 | 0 |
+| `purge-community probe [new]` / `audit [--limit n]` / `boost [on\|off]` / `rewind [auto\|on\|off]` / `preset [status\|install [--force]]` | 运行时探针 / 最近动作记录 / 强化段开关 / 回退按钮偏好与探测结果 / `unrestricted` 预设落盘 | 0 |
 | `purge-community usage` / `prune` / `backup` / `rollback <id>` / `apply` / `revert` / `uninstall` / `edit` | 备份占用 / 清理+GC / 快照 / 回滚插件 / 原版能力（转发 `dsh-purge`） | 0（`apply` 家族透传） |
 
 `purge-community` 是命令简称，不保证装进 profile 后已在 PATH；先用当前 profile 的 `bin/community.js` 与正确运行时（见[CLI 回滚与定位说明](docs/INSTALLATION.md#cli-rollback)），不要为了找命令再装一份 npm 包。`selfcheck` 状态：`ok`（已确认）/ `pending`（待应用）/ `inferred`（宿主推导，黄）/ `unknown`（证据不足，黄）/ `broken`（已确认故障或权限不匹配）——**pending 不是故障**，点一次「应用」即可。

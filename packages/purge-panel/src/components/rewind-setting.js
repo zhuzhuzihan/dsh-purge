@@ -6,16 +6,31 @@ import {
   subscribeRewind,
 } from "../state/rewind-visibility.js";
 
+// auto | on | off. "auto" is the default: show the button only when this
+// profile has no other rewind plugin, so two undo buttons never sit in the same
+// composer again (#302) and nobody has to hunt for a switch first (#214).
+const MODES = [
+  ["auto", "rewind.mode.auto", "自动"],
+  ["on", "rewind.mode.on", "总是显示"],
+  ["off", "rewind.mode.off", "总是隐藏"],
+];
+
 export function RewindSetting() {
   const t = useT();
-  const [visible, setVisible] = useState(false);
+  const [state, setState] = useState({
+    effective: false,
+    preference: "auto",
+    provider: null,
+  });
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    const unsubscribe = subscribeRewind(setVisible);
+    const unsubscribe = subscribeRewind((next) => {
+      if (active) setState(next);
+    });
     readRewindVisibility().then(
       () => {
         if (active) setReady(true);
@@ -29,18 +44,31 @@ export function RewindSetting() {
       unsubscribe();
     };
   }, [attempt]);
+
   async function change(event) {
-    const checked = event.target.checked;
+    const raw = event.target.value;
+    const value = raw === "on" ? true : raw === "off" ? false : "auto";
     setBusy(true);
     setError("");
     try {
-      await saveRewindVisibility(checked);
+      await saveRewindVisibility(value);
     } catch (e) {
       setError(e.message);
     } finally {
       setBusy(false);
     }
   }
+
+  const provider = state.provider;
+  const detected = provider && provider.detected;
+  const names =
+    detected && Array.isArray(provider.names) ? provider.names.join(", ") : "";
+  const status = detected
+    ? String(
+        t("rewind.detected") || "检测到 {names}，自动模式已隐藏回退按钮",
+      ).replace("{names}", names)
+    : t("rewind.notDetected");
+
   return h(
     "section",
     { className: "dshpp-composer-settings" },
@@ -49,14 +77,24 @@ export function RewindSetting() {
       "label",
       { className: "dshpp-setting-row" },
       t("rewind.show"),
-      h("input", {
-        type: "checkbox",
-        role: "switch",
-        checked: visible,
-        disabled: !ready || busy,
-        onChange: change,
-      }),
+      h(
+        "select",
+        {
+          value:
+            state.preference === true
+              ? "on"
+              : state.preference === false
+                ? "off"
+                : "auto",
+          disabled: !ready || busy,
+          onChange: change,
+        },
+        ...MODES.map(([value, key, fallback]) =>
+          h("option", { value }, t(key) || fallback),
+        ),
+      ),
     ),
+    h("p", { className: "dshpp-rewind-status" }, status),
     error &&
       h(
         "div",
